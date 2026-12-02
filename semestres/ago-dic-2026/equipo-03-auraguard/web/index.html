@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>AuraGuard — Sistema de Seguridad IoT & Reconocimiento Facial</title>
+		<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+		<style>
+			:root {
+				--bg: #0f172a;
+				--card: #1e293b;
+				--input-bg: #0b1120;
+				--text: #f8fafc;
+				--muted: #94a3b8;
+				--ok: #22c55e;
+				--warn: #f59e0b;
+				--danger: #ef4444;
+				--accent: #38bdf8;
+				--border: #334155;
+			}
+			* { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+			body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+			header {
+				display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+				gap: 12px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 14px;
+			}
+			h1 { margin: 0; font-size: 1.45rem; color: var(--accent); }
+			.badges-top { display: flex; gap: 8px; flex-wrap: wrap; }
+			.badge { padding: 6px 13px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; display: inline-block; }
+			.bg-ok { background: rgba(34, 197, 94, 0.18); color: var(--ok); border: 1px solid var(--ok); }
+			.bg-danger { background: rgba(239, 68, 68, 0.18); color: var(--danger); border: 1px solid var(--danger); }
+			.bg-warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); border: 1px solid var(--warn); }
+			.bg-muted { background: rgba(148, 163, 184, 0.18); color: var(--muted); border: 1px solid var(--muted); }
+
+			.tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+			.tab-btn {
+				background: var(--card); color: var(--muted); border: 1px solid var(--border);
+				padding: 10px 18px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 0.92rem;
+			}
+			.tab-btn:hover { color: var(--text); border-color: var(--accent); }
+			.tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+
+			.view-section { display: none; }
+			.view-section.active { display: block; }
+
+			.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 22px; }
+			.card { background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid var(--border); }
+			.card h3 { margin: 0 0 12px; font-size: 0.84rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+			.card .val { font-size: 1.65rem; font-weight: 700; }
+
+			.row-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; margin-bottom: 20px; }
+			@media (max-width: 920px) { .row-2 { grid-template-columns: 1fr; } }
+
+			.form-group { margin-bottom: 14px; }
+			.form-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+			.form-group input, .form-group select {
+				width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+				background: var(--input-bg); color: var(--text); font-size: 0.95rem;
+			}
+			.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent); }
+
+			.btn {
+				padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer;
+				font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;
+			}
+			.btn-primary { background: var(--accent); color: #0f172a; }
+			.btn-primary:hover { filter: brightness(1.08); }
+			.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+			.btn-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); padding: 6px 12px; font-size: 0.82rem; }
+			.btn-danger:hover { background: var(--danger); color: #fff; }
+			.btn-cancel { background: #334155; color: var(--text); }
+			.btn-cancel:hover { background: #475569; }
+			.btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+
+			.cam-box {
+				background: #0b1120; border: 1px dashed var(--border); border-radius: 10px;
+				min-height: 240px; display: flex; flex-direction: column; align-items: center;
+				justify-content: center; overflow: hidden; margin-top: 14px; position: relative; padding: 8px;
+			}
+			.cam-box img { max-width: 100%; max-height: 290px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
+			.progress-wrap { width: 100%; background: #0b1120; border-radius: 999px; height: 12px; overflow: hidden; margin: 12px 0 6px; border: 1px solid var(--border); }
+			.progress-bar { height: 100%; width: 0%; background: var(--ok); transition: width 0.25s ease; }
+
+			.captura-frame-wrap {
+				width: 100%; height: 240px; background: #0b1120; border: 1px solid var(--border);
+				border-radius: 10px; display: flex; align-items: center; justify-content: center;
+				padding: 8px; margin-bottom: 12px; overflow: hidden; cursor: pointer;
+			}
+			.captura-frame-wrap img {
+				max-width: 100%; max-height: 100%; width: auto; height: auto;
+				object-fit: contain; display: block; margin: 0 auto; border-radius: 6px;
+			}
+
+			table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+			th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+			th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+
+			.user-list { display: flex; flex-wrap: wrap; gap: 10px; }
+			.user-chip {
+				background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.4);
+				padding: 8px 14px; border-radius: 10px; display: flex; align-items: center; gap: 8px;
+			}
+			.user-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+
+			.filter-bar { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+			.filter-btn {
+				background: var(--card); color: var(--text); border: 1px solid var(--border);
+				padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+			}
+			.filter-btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.15); color: var(--accent); font-weight: 600; }
+
+			.records-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+			.record-card { background: var(--card); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; }
+			.record-img-wrap {
+				width: 100%; height: 200px; background: #0b1120; display: flex;
+				align-items: center; justify-content: center; padding: 6px; cursor: pointer; overflow: hidden;
+			}
+			.record-img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
+			.record-body { padding: 14px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+			.record-meta { font-size: 0.83rem; color: var(--muted); display: flex; justify-content: space-between; }
+			.record-actions { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
+
+			.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 999; align-items: center; justify-content: center; padding: 20px; }
+			.modal.open { display: flex; }
+			.modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 14px; max-width: 660px; width: 100%; padding: 18px; text-align: center; }
+			.modal-content img { max-width: 100%; max-height: 75vh; width: auto; height: auto; object-fit: contain; border-radius: 8px; margin: 0 auto 12px; display: block; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<div>
+				<h1>AuraGuard — Sistema de Seguridad & Reconocimiento Facial</h1>
+				<small style="color: var(--muted)">Equipo 03 • Andre (23240369) & Victor (23240496)</small>
+			</div>
+			<div class="badges-top">
+				<span id="api-badge" class="badge bg-muted">Servidor IA Local: Verificando...</span>
+				<span id="conn-badge" class="badge bg-muted">Firebase: Conectando...</span>
+			</div>
+		</header>
+
+		<nav class="tabs">
+			<button class="tab-btn active" onclick="cambiarVista('vivo', this)">Panel en Vivo</button>
+			<button class="tab-btn" onclick="cambiarVista('personas', this)">
+				Registrar y Gestionar Personas (<span id="count-usuarios">0</span>)
+			</button>
+			<button class="tab-btn" onclick="cambiarVista('historial', this)">
+				Historial y Evidencias (<span id="count-eventos">0</span>)
+			</button>
+		</nav>
+
+		<!-- VISTA 1: MONITOREO EN VIVO -->
+		<main id="vista-vivo" class="view-section active">
+			<section class="grid">
+				<div class="card">
+					<h3>Estado del Sistema</h3>
+					<div id="val-sistema" class="val">—</div>
+					<div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+						<button class="btn btn-primary btn-sm" onclick="cambiarEstadoSistema(true)">Armar</button>
+						<button class="btn btn-cancel btn-sm" onclick="cambiarEstadoSistema(false)">Desarmar</button>
+					</div>
+				</div>
+				<div class="card">
+					<h3>Alarma / Actuadores</h3>
+					<div id="val-alarma" class="val">—</div>
+				</div>
+				<div class="card">
+					<h3>Sensor Ultrasónico</h3>
+					<div id="val-dist" class="val">— cm</div>
+				</div>
+				<div class="card">
+					<h3>Sensor PIR (Movimiento)</h3>
+					<div id="val-pir" class="val">—</div>
+				</div>
+				<div class="card">
+					<h3>Nodos Hardware</h3>
+					<div style="font-size: 0.95rem; margin-top: 6px; line-height: 1.5;">
+						ESP32: <strong id="val-esp32">?</strong><br />
+						ESP32-CAM: <strong id="val-cam">?</strong>
+					</div>
+				</div>
+			</section>
+
+			<section class="card" style="margin-bottom: 20px;">
+				<h3>Personas Autorizadas Activas</h3>
+				<div id="lista-usuarios-chips" class="user-list">
+					<span style="color: var(--muted); font-size: 0.9rem;">Sin personas registradas aún.</span>
+				</div>
+			</section>
+
+			<section class="row-2">
+				<div class="card">
+					<h3>Histórico de Distancia (HC-SR04)</h3>
+					<canvas id="graficaDist" height="145"></canvas>
+				</div>
+				<div class="card">
+					<h3>Última Captura Registrada</h3>
+					<div id="ultima-captura-box" style="text-align: center;">
+						<p style="color: var(--muted); font-size: 0.9rem;">Aún no hay capturas recientes.</p>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<!-- VISTA 2: REGISTRO INTERACTIVO Y GESTION DE PERSONAS -->
+		<main id="vista-personas" class="view-section">
+			<section class="row-2">
+				<div class="card">
+					<h3>1. Datos de la Persona a Registrar</h3>
+					<div class="form-group">
+						<label for="reg-nombre">Nombre *</label>
+						<input type="text" id="reg-nombre" placeholder="Ej. Andre" />
+					</div>
+					<div class="form-group">
+						<label for="reg-rol">Parentesco</label>
+						<select id="reg-rol">
+							<option value="Familiar">Familiar</option>
+							<option value="Amigos">Amigos</option>
+						</select>
+					</div>
+
+					<div style="display: flex; gap: 10px; flex-wrap: wrap;">
+						<button id="btn-iniciar-escaneo" class="btn btn-primary" onclick="iniciarEscaneo()">
+							Activar Cámara y Escanear Rostro
+						</button>
+						<button id="btn-cancelar-escaneo" class="btn btn-cancel" style="display:none;" onclick="cancelarEscaneo()">
+							Cancelar Escaneo
+						</button>
+					</div>
+
+					<div id="panel-progreso" style="display:none; margin-top: 14px;">
+						<div class="progress-wrap">
+							<div id="barra-progreso" class="progress-bar"></div>
+						</div>
+						<div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+							<span id="txt-estado-escaneo" style="color: var(--accent); font-weight: 600;">Iniciando...</span>
+							<span id="txt-contador-escaneo">0 / 15</span>
+						</div>
+					</div>
+
+					<div class="cam-box" id="contenedor-camara">
+						<p id="cam-placeholder" style="color: var(--muted); font-size: 0.9rem; padding: 16px; text-align: center;">
+							Llena los datos y presiona <strong>"Activar Cámara y Escanear Rostro"</strong> para iniciar la captura facial en vivo desde la ESP32-CAM.
+						</p>
+						<img id="img-cam-vivo" src="" alt="Vista previa cámara" style="display:none;" />
+					</div>
+				</div>
+
+				<div class="card">
+					<h3>2. Directorio de Personas Registradas</h3>
+					<p style="color: var(--muted); font-size: 0.85rem; margin-top: 0;">
+						Al eliminar una persona, el modelo de IA se reentrena al instante y volverá a detectarla como intruso.
+					</p>
+					<div style="overflow-x: auto;">
+						<table>
+							<thead>
+								<tr>
+									<th>Nombre</th>
+									<th>Parentesco</th>
+									<th>Muestras</th>
+									<th>Acción</th>
+								</tr>
+							</thead>
+							<tbody id="tabla-usuarios">
+								<tr>
+									<td colspan="4" style="color: var(--muted)">Cargando registros...</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<!-- VISTA 3: HISTORIAL DE REGISTROS CON IMAGENES -->
+		<main id="vista-historial" class="view-section">
+			<div class="filter-bar">
+				<span style="color: var(--muted); font-size: 0.9rem; margin-right: 6px;">Filtrar por:</span>
+				<button class="filter-btn active" onclick="filtrarEventos('TODOS', this)">Todos</button>
+				<button class="filter-btn" onclick="filtrarEventos('alarma_ON', this)">Intrusos (Alarma Activada)</button>
+				<button class="filter-btn" onclick="filtrarEventos('ignorado_autorizado', this)">Autorizados (Alarma Omitida)</button>
+			</div>
+
+			<div id="galeria-registros" class="records-grid">
+				<p style="color: var(--muted)">Cargando historial de eventos...</p>
+			</div>
+		</main>
+
+		<!-- MODAL PARA VER FOTO EN GRANDE -->
+		<div id="modal-foto" class="modal" onclick="cerrarModal()">
+			<div class="modal-content" onclick="event.stopPropagation()">
+				<img id="modal-img" src="" alt="Evidencia AuraGuard" />
+				<p id="modal-desc" style="margin: 0 0 14px; font-size: 0.95rem;"></p>
+				<div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+					<button id="btn-modal-eliminar" class="btn btn-danger" style="display:none;" onclick="eliminarEventoModal()">Eliminar del historial</button>
+					<button class="btn btn-cancel" onclick="cerrarModal()">Cerrar</button>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const DB_URL = "https://auraguard-equipo03-default-rtdb.firebaseio.com";
+			const API_LOCAL = "http://127.0.0.1:5050";
+
+			let filtroActual = "TODOS";
+			let intervaloEscaneo = null;
+			let intervaloFrame = null;
+			let servidorLocalActivo = false;
+			let registroNotificado = false;
+			let timerLimpiezaRegistro = null;
+			let eventoModalActualId = null;
+			const estadoCache = { estado_actual: {}, lecturas: {}, eventos_ia: {} };
+
+			function cambiarVista(vista, btn) {
+				document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
+				document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+				document.getElementById("vista-" + vista).classList.add("active");
+				btn.classList.add("active");
+				if (vista === "personas") consultarEstadoLocal();
+			}
+
+			function filtrarEventos(tipo, btn) {
+				filtroActual = tipo;
+				document.querySelectorAll(".filter-btn").forEach(el => el.classList.remove("active"));
+				btn.classList.add("active");
+				renderizarHistorial(estadoCache.eventos_ia);
+			}
+
+			function abrirModal(src, texto, eventId = null) {
+				eventoModalActualId = eventId;
+				document.getElementById("modal-img").src = src;
+				document.getElementById("modal-desc").textContent = texto;
+				const btnElim = document.getElementById("btn-modal-eliminar");
+				btnElim.style.display = eventId ? "inline-flex" : "none";
+				document.getElementById("modal-foto").classList.add("open");
+			}
+
+			function cerrarModal() {
+				eventoModalActualId = null;
+				document.getElementById("modal-foto").classList.remove("open");
+			}
+
+			async function eliminarEvento(id) {
+				if (!id) return;
+				if (!confirm("¿Seguro que deseas eliminar esta captura del historial?")) return;
+				try {
+					const res = await fetch(`${DB_URL}/eventos_ia/${encodeURIComponent(id)}.json`, {
+						method: "DELETE"
+					});
+					if (!res.ok) throw new Error();
+					if (estadoCache.eventos_ia) {
+						delete estadoCache.eventos_ia[id];
+					}
+					if (eventoModalActualId === id) {
+						cerrarModal();
+					}
+					renderizarHistorial(estadoCache.eventos_ia);
+				} catch (e) {
+					alert("No se pudo eliminar el registro de Firebase. Revisa tu conexión a internet.");
+				}
+			}
+
+			function eliminarEventoModal() {
+				if (eventoModalActualId) {
+					eliminarEvento(eventoModalActualId);
+				}
+			}
+
+			async function cambiarEstadoSistema(armar) {
+				try {
+					const res = await fetch(`${API_LOCAL}/api/sistema/estado`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ armado: armar })
+					});
+					const data = await res.json();
+					if (data.ok && data.estado_actual) {
+						estadoCache.estado_actual = Object.assign({}, estadoCache.estado_actual, data.estado_actual);
+						actualizarTarjetas(estadoCache.estado_actual);
+					}
+				} catch (e) {
+					alert("No se pudo comunicar con mqtt_bridge.py para cambiar el estado del sistema.");
+				}
+			}
+
+			async function consultarEstadoLocal() {
+				const apiBadge = document.getElementById("api-badge");
+				try {
+					const res = await fetch(`${API_LOCAL}/api/registro/estado`);
+					if (!res.ok) throw new Error();
+					const data = await res.json();
+					servidorLocalActivo = true;
+					apiBadge.textContent = "Servidor IA Local: Conectado";
+					apiBadge.className = "badge bg-ok";
+
+					if (Array.isArray(data.usuarios)) {
+						renderizarUsuarios(data.usuarios);
+					}
+					if (data.estado_actual) {
+						estadoCache.estado_actual = Object.assign({}, estadoCache.estado_actual, data.estado_actual);
+						actualizarTarjetas(estadoCache.estado_actual);
+					}
+					actualizarUIEscaneo(data.registro);
+				} catch (e) {
+					servidorLocalActivo = false;
+					apiBadge.textContent = "Servidor IA Local: Sin conexión";
+					apiBadge.className = "badge bg-warn";
+				}
+			}
+
+			function limpiarVistaEscaneo() {
+				const panelProg = document.getElementById("panel-progreso");
+				const barra = document.getElementById("barra-progreso");
+				const img = document.getElementById("img-cam-vivo");
+				const ph = document.getElementById("cam-placeholder");
+
+				panelProg.style.display = "none";
+				barra.style.width = "0%";
+				img.style.display = "none";
+				img.src = "";
+				ph.style.display = "block";
+			}
+
+			function actualizarUIEscaneo(reg) {
+				if (!reg) return;
+				const btnIniciar = document.getElementById("btn-iniciar-escaneo");
+				const btnCancelar = document.getElementById("btn-cancelar-escaneo");
+				const panelProg = document.getElementById("panel-progreso");
+				const barra = document.getElementById("barra-progreso");
+				const txtEst = document.getElementById("txt-estado-escaneo");
+				const txtCont = document.getElementById("txt-contador-escaneo");
+
+				if (reg.activo) {
+					registroNotificado = false;
+					if (timerLimpiezaRegistro) {
+						clearTimeout(timerLimpiezaRegistro);
+						timerLimpiezaRegistro = null;
+					}
+					btnIniciar.disabled = true;
+					btnCancelar.style.display = "inline-flex";
+					panelProg.style.display = "block";
+					const pct = Math.min(100, Math.round((reg.capturadas / reg.total) * 100));
+					barra.style.width = pct + "%";
+					txtEst.textContent = reg.mensaje || "Escaneando...";
+					txtEst.style.color = "var(--accent)";
+					txtCont.textContent = `${reg.capturadas} / ${reg.total}`;
+					activarStreamCamara();
+				} else {
+					btnIniciar.disabled = false;
+					btnCancelar.style.display = "none";
+					detenerStreamCamara();
+					if (reg.completado && !registroNotificado) {
+						registroNotificado = true;
+						document.getElementById("reg-nombre").value = "";
+						document.getElementById("reg-rol").value = "Familiar";
+
+						const img = document.getElementById("img-cam-vivo");
+						const ph = document.getElementById("cam-placeholder");
+						img.style.display = "none";
+						img.src = "";
+						ph.style.display = "block";
+
+						panelProg.style.display = "block";
+						barra.style.width = "100%";
+						txtEst.textContent = reg.mensaje;
+						txtEst.style.color = "var(--ok)";
+						txtCont.textContent = `${reg.total} / ${reg.total}`;
+
+						timerLimpiezaRegistro = setTimeout(() => {
+							limpiarVistaEscaneo();
+							timerLimpiezaRegistro = null;
+						}, 2000);
+					}
+				}
+			}
+
+			function activarStreamCamara() {
+				const img = document.getElementById("img-cam-vivo");
+				const ph = document.getElementById("cam-placeholder");
+				ph.style.display = "none";
+				img.style.display = "block";
+				if (!intervaloFrame) {
+					intervaloFrame = setInterval(() => {
+						img.src = `${API_LOCAL}/api/frame?t=${Date.now()}`;
+					}, 250);
+				}
+			}
+
+			function detenerStreamCamara() {
+				if (intervaloFrame) {
+					clearInterval(intervaloFrame);
+					intervaloFrame = null;
+				}
+			}
+
+			async function iniciarEscaneo() {
+				const nombre = document.getElementById("reg-nombre").value.trim();
+				const rol = document.getElementById("reg-rol").value;
+
+				if (nombre.length < 2) {
+					alert("Por favor escribe el nombre de la persona antes de activar la cámara.");
+					return;
+				}
+
+				try {
+					const res = await fetch(`${API_LOCAL}/api/registro/iniciar`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ nombre, rol })
+					});
+					const data = await res.json();
+					if (!res.ok) {
+						alert(data.error || "No se pudo iniciar el escaneo.");
+						return;
+					}
+					actualizarUIEscaneo(data.registro);
+					if (!intervaloEscaneo) {
+						intervaloEscaneo = setInterval(async () => {
+							await consultarEstadoLocal();
+							const btn = document.getElementById("btn-iniciar-escaneo");
+							if (!btn.disabled && intervaloEscaneo) {
+								clearInterval(intervaloEscaneo);
+								intervaloEscaneo = null;
+							}
+						}, 500);
+					}
+				} catch (e) {
+					alert("No se pudo conectar con mqtt_bridge.py (puerto 5050). Asegúrate de que el servidor Python esté corriendo.");
+				}
+			}
+
+			async function cancelarEscaneo() {
+				try {
+					await fetch(`${API_LOCAL}/api/registro/cancelar`, { method: "POST" });
+					detenerStreamCamara();
+					limpiarVistaEscaneo();
+					consultarEstadoLocal();
+				} catch (e) {}
+			}
+
+			async function eliminarPersona(nombre) {
+				if (!confirm(`¿Seguro que deseas eliminar a "${nombre}" de las personas autorizadas?`)) return;
+				try {
+					const res = await fetch(`${API_LOCAL}/api/usuarios/eliminar`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ nombre })
+					});
+					const data = await res.json();
+					if (data.ok) {
+						renderizarUsuarios(data.usuarios || []);
+					}
+				} catch (e) {
+					alert("Error al conectar con el servidor Python para eliminar el registro.");
+				}
+			}
+
+			function renderizarUsuarios(usuarios) {
+				document.getElementById("count-usuarios").textContent = usuarios.length;
+
+				const chips = document.getElementById("lista-usuarios-chips");
+				const tbody = document.getElementById("tabla-usuarios");
+
+				if (!usuarios || usuarios.length === 0) {
+					chips.innerHTML = `<span style="color: var(--muted); font-size: 0.9rem;">Sin personas registradas aún.</span>`;
+					tbody.innerHTML = `<tr>
+						<td colspan="4" style="color: var(--muted)">No hay personas registradas en el sistema.</td>
+					</tr>`;
+					return;
+				}
+
+				chips.innerHTML = usuarios.map(u => `
+					<div class="user-chip">
+						<span class="user-dot"></span>
+						<strong>${u.nombre}</strong>
+						<small style="color: var(--muted)">• ${u.rol || "Familiar"}</small>
+					</div>
+				`).join("");
+
+				tbody.innerHTML = usuarios.map(u => `
+					<tr>
+						<td><strong>${u.nombre}</strong></td>
+						<td>${u.rol || "Familiar"}</td>
+						<td>${u.muestras} fotos</td>
+						<td>
+							<button class="btn btn-danger" onclick="eliminarPersona('${u.nombre.replace(/'/g, "\\'")}')">
+								Eliminar
+							</button>
+						</td>
+					</tr>
+				`).join("");
+			}
+
+			const ctxChart = document.getElementById("graficaDist").getContext("2d");
+			const chart = new Chart(ctxChart, {
+				type: "line",
+				data: {
+					labels: [],
+					datasets: [{
+						label: "Distancia (cm)",
+						data: [],
+						borderColor: "#38bdf8",
+						backgroundColor: "rgba(56, 189, 248, 0.15)",
+						tension: 0.3,
+						fill: true
+					}]
+				},
+				options: {
+					responsive: true,
+					scales: {
+						x: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" } },
+						y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" }, beginAtZero: true }
+					},
+					plugins: { legend: { labels: { color: "#f8fafc" } } }
+				}
+			});
+
+			function actualizarTarjetas(est) {
+				if (!est) return;
+				const elSis = document.getElementById("val-sistema");
+				const armadoReal = Boolean(est.armado);
+				elSis.textContent = est.estado_sistema || (armadoReal ? "ARMADO" : "DESARMADO");
+				elSis.style.color = armadoReal ? "#22c55e" : "#f59e0b";
+
+				const elAl = document.getElementById("val-alarma");
+				elAl.textContent = est.alarma || "OFF";
+				elAl.style.color = est.alarma === "ON" ? "#ef4444" : "#22c55e";
+
+				if (est.distancia_cm !== undefined && est.distancia_cm !== null) {
+					document.getElementById("val-dist").textContent = Number(est.distancia_cm).toFixed(1) + " cm";
+				}
+				if (est.pir !== undefined && est.pir !== null) {
+					const elPir = document.getElementById("val-pir");
+					elPir.textContent = est.pir === 1 ? "DETECTADO (1)" : "Sin movimiento (0)";
+					elPir.style.color = est.pir === 1 ? "#ef4444" : "#f8fafc";
+				}
+				if (est.esp32) document.getElementById("val-esp32").textContent = est.esp32;
+				if (est.cam) document.getElementById("val-cam").textContent = est.cam;
+
+				if (!servidorLocalActivo && Array.isArray(est.usuarios_autorizados)) {
+					renderizarUsuarios(est.usuarios_autorizados);
+				}
+			}
+
+			function actualizarGrafica(lecturas) {
+				if (!lecturas) return;
+				const entradas = Object.entries(lecturas).sort((a, b) => Number(a[0]) - Number(b[0])).slice(-20);
+				chart.data.labels = entradas.map(([, v]) => (v.timestamp || "").split("T")[1] || "");
+				chart.data.datasets[0].data = entradas.map(([, v]) => v.distancia_cm);
+				chart.update();
+			}
+
+			function formatearFechaHora(ts) {
+				if (!ts) return "Fecha desconocida";
+				const partes = ts.split("T");
+				return partes.length === 2 ? `${partes[0]} • ${partes[1]}` : ts;
+			}
+
+			function infoAccion(ev) {
+				if (ev.accion === "alarma_ON") return { texto: "ALARMA ACTIVADA (INTRUSO)", clase: "bg-danger" };
+				if (ev.accion === "ignorado_autorizado") return { texto: "ALARMA OMITIDA (AUTORIZADO)", clase: "bg-ok" };
+				return { texto: "DESCARTADO SIN PERSONA", clase: "bg-muted" };
+			}
+
+			function renderizarHistorial(eventos) {
+				const galeria = document.getElementById("galeria-registros");
+				const ultimaBox = document.getElementById("ultima-captura-box");
+				const listaEventos = eventos || {};
+
+				const todos = Object.entries(listaEventos)
+					.filter(([, ev]) => ev && typeof ev === "object")
+					.map(([id, ev]) => ({ id, ...ev }))
+					.filter(ev => ev.accion === "alarma_ON" || ev.accion === "ignorado_autorizado")
+					.sort((a, b) => Number(b.id) - Number(a.id));
+
+				document.getElementById("count-eventos").textContent = todos.length;
+
+				const conFoto = todos.find(ev => ev.imagen_b64);
+				if (conFoto) {
+					const inf = infoAccion(conFoto);
+					const tituloModal = `${(conFoto.deteccion || "").replace(/'/g, "\\'")} — ${formatearFechaHora(conFoto.timestamp)}`;
+					ultimaBox.innerHTML = `
+						<div class="captura-frame-wrap" onclick="abrirModal('${conFoto.imagen_b64}', '${tituloModal}', '${conFoto.id}')">
+							<img src="${conFoto.imagen_b64}" alt="Ultima captura" />
+						</div>
+						<div>
+							<span class="badge ${inf.clase}">${inf.texto}</span>
+						</div>
+						<div style="margin-top:6px; font-size:0.88rem; color:var(--muted)">
+							<strong>${conFoto.deteccion || "—"}</strong> • ${formatearFechaHora(conFoto.timestamp)}
+						</div>
+					`;
+				} else {
+					ultimaBox.innerHTML = `<p style="color: var(--muted); font-size: 0.9rem;">Aún no hay capturas recientes.</p>`;
+				}
+
+				const filtrados = filtroActual === "TODOS" ? todos : todos.filter(ev => ev.accion === filtroActual);
+				if (filtrados.length === 0) {
+					galeria.innerHTML = `<p style="color: var(--muted)">No hay registros en esta categoría.</p>`;
+					return;
+				}
+
+				galeria.innerHTML = filtrados.slice(0, 40).map(ev => {
+					const inf = infoAccion(ev);
+					const fechaHora = formatearFechaHora(ev.timestamp);
+					const dist = ev.distancia_cm !== undefined ? `${Number(ev.distancia_cm).toFixed(1)} cm` : "—";
+					const tituloModal = `${(ev.deteccion || "").replace(/'/g, "\\'")} (${inf.texto}) — ${fechaHora}`;
+					const imgHtml = ev.imagen_b64
+						? `<img src="${ev.imagen_b64}" alt="Captura" onclick="abrirModal('${ev.imagen_b64}', '${tituloModal}', '${ev.id}')" />`
+						: `<div style="color:var(--muted); font-size:0.85rem;">Sin fotografía</div>`;
+
+					return `
+						<article class="record-card">
+							<div class="record-img-wrap">${imgHtml}</div>
+							<div class="record-body">
+								<div>
+									<span class="badge ${inf.clase}">${inf.texto}</span>
+								</div>
+								<div style="font-size: 1.05rem; font-weight: 700;">${ev.deteccion || "Sin identificar"}</div>
+								<div class="record-meta">
+									<span>${fechaHora}</span>
+									<span>Sensor: <strong>${ev.disparador || "—"}</strong></span>
+								</div>
+								<div class="record-meta">
+									<span>Distancia: <strong>${dist}</strong></span>
+									<span>PIR: <strong>${ev.pir !== undefined ? ev.pir : "—"}</strong></span>
+								</div>
+								<div class="record-actions">
+									<button class="btn btn-danger btn-sm" onclick="eliminarEvento('${ev.id}')">Eliminar</button>
+								</div>
+							</div>
+						</article>
+					`;
+				}).join("");
+			}
+
+			const stream = new EventSource(`${DB_URL}/.json`);
+			const badge = document.getElementById("conn-badge");
+
+			stream.onopen = () => {
+				badge.textContent = "Firebase: En vivo";
+				badge.className = "badge bg-ok";
+			};
+
+			stream.onerror = () => {
+				badge.textContent = "Firebase: Reconectando...";
+				badge.className = "badge bg-danger";
+			};
+
+			function aplicarPatch(path, data) {
+				if (path === "/") {
+					Object.assign(estadoCache, data || {});
+				} else {
+					const partes = path.split("/").filter(Boolean);
+					let ref = estadoCache;
+					for (let i = 0; i < partes.length - 1; i++) {
+						if (!ref[partes[i]]) ref[partes[i]] = {};
+						ref = ref[partes[i]];
+					}
+					ref[partes[partes.length - 1]] = data;
+				}
+				if (!servidorLocalActivo) {
+					actualizarTarjetas(estadoCache.estado_actual);
+				}
+				actualizarGrafica(estadoCache.lecturas);
+				renderizarHistorial(estadoCache.eventos_ia);
+			}
+
+			stream.addEventListener("put", (e) => {
+				const msg = JSON.parse(e.data);
+				aplicarPatch(msg.path, msg.data);
+			});
+
+			stream.addEventListener("patch", (e) => {
+				const msg = JSON.parse(e.data);
+				if (msg.path === "/") {
+					for (const [k, v] of Object.entries(msg.data || {})) aplicarPatch("/" + k, v);
+				} else {
+					aplicarPatch(msg.path, msg.data);
+				}
+			});
+
+			consultarEstadoLocal();
+			setInterval(consultarEstadoLocal, 2000);
+		</script>
+	</body>
+</html>
